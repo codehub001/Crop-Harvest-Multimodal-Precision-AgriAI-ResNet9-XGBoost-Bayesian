@@ -235,8 +235,8 @@ Crop-Harvest/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/<your-username>/Crop-Harvest.git
-cd Crop-Harvest
+git clone https://github.com/codehub001/Crop-Harvest-Multimodal-Precision-AgriAI-ResNet9-XGBoost-Bayesian.git
+cd Crop-Harvest-Multimodal-Precision-AgriAI-ResNet9-XGBoost-Bayesian
 ```
 
 ### 2. Create Virtual Environment & Install Dependencies
