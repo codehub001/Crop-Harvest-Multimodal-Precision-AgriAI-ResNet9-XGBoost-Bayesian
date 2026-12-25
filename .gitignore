@@ -1,0 +1,27 @@
+# Environment variables
+.env
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+env/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local database & generated runtime assets
+*.db
+static/result_stats.png
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# Large model >100MB GitHub limit (download or train separately; see README.md)
+models/forest.pkl

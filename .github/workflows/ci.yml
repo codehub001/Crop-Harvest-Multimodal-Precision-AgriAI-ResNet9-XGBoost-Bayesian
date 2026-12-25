@@ -1,0 +1,31 @@
+name: CI Checks
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  syntax-and-structure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile-check Python modules
+        run: |
+          python -m py_compile app.py check.py config.py disease.py fertilizer.py model.py
+
+      - name: Verify required project assets exist
+        run: |
+          test -f README.md
+          test -f requirements.txt
+          test -f Procfile
+          test -f models/plant_disease_model.pth
+          test -f models/crop_xg.pkl
+          test -f docs/papers/Final_Survey_Paper_IJNRD2502107.pdf
