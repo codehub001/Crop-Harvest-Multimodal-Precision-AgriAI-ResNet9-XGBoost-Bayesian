@@ -39,20 +39,58 @@ It unifies **Computer Vision (PyTorch ResNet-9)**, **Gradient Boosted Decision T
 | **Regional Price Estimation** | **Random Forest Regressor** (`forest.pkl`, optional) | 5 features: State, District, Year, Season, Crop | Expected regional market rate | [`app.py`](app.py) (`/price_predict`) |
 | **Live Weather & Prescriptions** | `wttr.in` & OpenWeatherMap API + **jsPDF** + SQLite3 | City name, session predictions | Real-time weather telemetry + downloadable Farmer Prescription PDF | [`app.py`](app.py), [`templates/prescription.html`](templates/prescription.html) |
 
-### 🔬 Deep Dive: `ResNet9` Architecture for Plant Disease Classification
+### 🔬 Deep Dive: Algorithms, Tensor Shapes & Mathematical Formulations
 
-Defined in [`model.py`](model.py), the vision backbone uses residual skip connections with `Conv2d → BatchNorm2d → ReLU` blocks and aggressive spatial downsampling (`MaxPool2d(4)`) to classify 38 PlantVillage-style classes efficiently on CPU or GPU:
+#### 1. `ResNet9` Convolutional Neural Network (`model.py`)
+The plant disease vision backbone uses residual skip connections with `Conv2d(3×3, padding=1) → BatchNorm2d → ReLU` blocks and spatial downsampling (`MaxPool2d(4)`) to classify **38 PlantVillage-style classes** across 14 crops (`256×256` RGB input tensors):
 
 ```
 Input (3 × 256 × 256)
-  ├─► ConvBlock(3 → 64)
+  ├─► ConvBlock(3 → 64)                         ──► [64 × 256 × 256]
   ├─► ConvBlock(64 → 128, MaxPool 4×4)          ──► [128 × 64 × 64]
-  ├─► Residual Block 1: Conv(128→128) → Conv(128→128) + Skip Connection
+  ├─► Residual Block 1: F(x) + x                ──► [128 × 64 × 64]
   ├─► ConvBlock(128 → 256, MaxPool 4×4)         ──► [256 × 16 × 16]
   ├─► ConvBlock(256 → 512, MaxPool 4×4)         ──► [512 × 4 × 4]
-  ├─► Residual Block 2: Conv(512→512) → Conv(512→512) + Skip Connection
+  ├─► Residual Block 2: F(x) + x                ──► [512 × 4 × 4]
   └─► Classifier: MaxPool(4×4) → Flatten(512) → Linear(512 → 38 classes)
 ```
+
+- **Residual Formulation:** Each residual block computes $y = \mathcal{F}(x, \{W_i\}) + x$, mitigating vanishing gradients and enabling fast convergence on CPU/GPU inference (`torch.load(..., map_location='cpu')`, `model.eval()`).
+
+#### 2. XGBoost Tabular Classifiers (`crop_xg.pkl`, `xgb.pkl`)
+Used for both **7-feature Crop Recommendation** and **8-feature Fertilizer Classification**, optimizing the regularized second-order gradient boosting objective:
+
+$$\mathcal{L}^{(t)} = \sum_{i=1}^{n} l\left(y_i, \hat{y}_i^{(t-1)} + f_t(x_i)\right) + \Omega(f_t), \quad \Omega(f) = \gamma T + \frac{1}{2}\lambda \|w\|^2$$
+
+#### 3. Bayesian Ridge Time-Series Price Forecasting (`check.py`)
+Models commodity market dynamics from historical `minprice` and `Mean = (minprice + maxprice) / 2` across 8 crops (`datas/*.csv`) using a fixed temporal split (`N = 2441` train, `[-272:]` test window):
+- Places Gaussian priors over regression weights $w \sim \mathcal{N}(0, \lambda^{-1}I)$ with Gamma hyperpriors on precision parameters $\alpha, \lambda$, preventing overfitting on volatile agricultural price series.
+- Automatically identifies `argmax(y_pred)` to project the peak price window (`%B %Y`) and renders `static/result_stats.png`.
+
+---
+
+## 🌐 API & Inference Endpoint Specification (`app.py`)
+
+| Endpoint | Method | Input Payload / Features | Model / Service | Output / Session State |
+| :--- | :--- | :--- | :--- | :--- |
+| `/userlog`, `/userreg` | `GET, POST` | `name`, `password`, `phone`, `email` | SQLite3 (`user_data.db`, parameterized `?` queries) | Authenticated `session['name']` |
+| `/crop_predict` | `POST` | `[color, N, P, K, pH, Rainfall, Temperature]` (7-D vector) | XGBoost (`models/crop_xg.pkl`) | `session['crop']` → `crop-result.html` |
+| `/fer_predict` | `POST` | `[color, N, P, K, pH, Rainfall, Temperature, crop]` (8-D vector) | XGBoost (`models/xgb.pkl`) | `session['fer']` → `fer_predict.html` |
+| `/disease_prediction` | `GET, POST` | Multipart leaf image (`file`) | PyTorch `ResNet9` (`plant_disease_model.pth`) + `disease_dic` | `session['disease']` → `disease-result.html` |
+| `/yeild-predict` | `POST` | `[state, district, 2024, season, crop, temp, hum, moisture, area]` (9-D) | Random Forest (`models/yield_rf.pkl`) | `session['yield']` (Kg/Quintal/Tons) |
+| `/stats` | `GET, POST` | `season` (commodity CSV filename) | `BayesianRidge` (`check.py`) | `session['priceday']`, `session['pricerate']`, plot |
+| `/price_predict` | `POST` | `[state, district, year, season, crop]` (5-D) | Random Forest (`models/forest.pkl`, optional) | `price_prediction.html` |
+| `/weather` | `GET, POST` | `city` | `wttr.in` / OpenWeatherMap (`config.py`) | Temp, humidity, sky condition |
+| `/prescription` | `GET` | Active Flask `session` | Jinja2 + **jsPDF** | Downloadable Farmer Prescription PDF |
+
+---
+
+## 🛡️ Engineering & Production Hardening
+
+- **SQL Injection Prevention:** Replaced raw string-concatenated SQL queries with parameterized `?` bindings in `app.py`.
+- **Secret Management:** Externalized `SECRET_KEY` and `WEATHER_API_KEY` via `os.environ` and `python-dotenv` (`.env.example` provided).
+- **Graceful Large-Model Handling:** Safely guards `models/forest.pkl` (~926 MB, excluded from Git) at startup so all core modules run out of the box without crashing.
+- **CI/CD Automation:** GitHub Actions runs Python bytecode compilation checks (`ci.yml`) and automated GitHub Pages deployment (`pages.yml`).
 
 ---
 
@@ -264,6 +302,6 @@ If you reference this work or our published survey paper, please cite:
 
 ---
 
-## 👥 Authors
+## 👤 Author
 
 - **Md Modassir Ali** — Dept. of CSE
