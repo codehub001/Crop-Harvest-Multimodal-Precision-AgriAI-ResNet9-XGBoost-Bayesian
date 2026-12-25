@@ -266,8 +266,4 @@ If you reference this work or our published survey paper, please cite:
 
 ## 👥 Authors
 
-- **Md Modassir Ali** — Dept. of CSE, HKBK College of Engineering
-- **Md Quamar Raza** — Dept. of CSE, HKBK College of Engineering
-- **Megha Sagar Sunke** — Dept. of CSE, HKBK College of Engineering
-- **M Syead Badusha Meeran Asraf** — Dept. of CSE, HKBK College of Engineering
-- **Prof. Seema Shivapur** (Project Guide) — Assistant Professor, Dept. of CSE, HKBK College of Engineering
+- **Md Modassir Ali** — Dept. of CSE
